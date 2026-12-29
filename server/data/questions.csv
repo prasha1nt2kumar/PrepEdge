@@ -1,0 +1,96 @@
+examId,subject,topic,questionText,option1,option2,option3,option4,correctAnswer,difficulty,positiveMarks,negativeMarks,explanation,sourceId
+jee-main,Mathematics,Algebra,"Find the sum of roots of x²-5x+6=0",2,3,5,6,3,Easy,4,1,"Sum of roots = 5",prepedge-original
+jee-main,Physics,Mechanics,"What is the SI unit of force?",Joule,Newton,Watt,Pascal,2,Easy,4,1,"Force is measured in Newton",prepedge-original
+</CodeBlock>
+
+The `correctAnswer` field here is one-based: 3 means option 3. The importer will convert it to zero-based indexing.
+
+## Step 3. Create the CSV importer
+
+Create `server/importers/csvImporter.js`.
+
+```javascript
+import fs from "fs";
+
+import { parse } from "csv-parse/sync";
+
+import { validateSource } from "./sourceRegistry.js";
+
+export const importCSV = (filePath) => {
+
+  const file = fs.readFileSync(filePath, "utf8");
+
+  const records = parse(file, {
+    columns: true,
+    skip_empty_lines: true,
+    trim: true
+  });
+
+  return records.map((row) => {
+
+    const source = validateSource(row.sourceId);
+
+    const correctAnswer = Number(row.correctAnswer);
+
+    if (
+      !Number.isInteger(correctAnswer) ||
+      correctAnswer < 1 ||
+      correctAnswer > 4
+    ) {
+      throw new Error("Invalid answer index");
+    }
+
+    if (
+      !row.questionText ||
+      !row.examId ||
+      !row.subject ||
+      !row.topic
+    ) {
+      throw new Error("Missing required question fields");
+    }
+
+    return {
+
+      examId: row.examId,
+
+      subject: row.subject,
+
+      topic: row.topic,
+
+      questionText: row.questionText,
+
+      options: [
+        row.option1,
+        row.option2,
+        row.option3,
+        row.option4
+      ],
+
+      correctOptions: [
+        correctAnswer - 1
+      ],
+
+      questionType: "single",
+
+      difficulty: row.difficulty,
+
+      positiveMarks: Number(row.positiveMarks),
+
+      negativeMarks: Number(row.negativeMarks),
+
+      explanation: row.explanation,
+
+      source: {
+        name: source.name,
+        sourceId: row.sourceId,
+        attribution: source.attribution,
+        licence: source.licence
+      },
+
+      status: "pending"
+
+    };
+
+  });
+
+};
